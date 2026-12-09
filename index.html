@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Storm King AWS Setup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Playfair+Display:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column. Numbered steps you tick off; each step carries a drawing of the AWS screen with the thing to click circled in red. */
+:root {
+  --bg: #f6f4ee;
+  --surface: #ffffff;
+  --ink: #141a26;
+  --muted: #5a6172;
+  --line: #e2ddcf;
+  --gold: #a87f0e;
+  --gold-soft: #f3e7c2;
+  --ok: #1f7a4d;
+  --ok-soft: #e3f3ea;
+  --warn-bg: #fff4e0;
+  --warn-ink: #7a4a00;
+  --mark: #d62d20;
+  --code-bg: #0f1726;
+  --code-ink: #e8ecf3;
+  /* the drawings imitate AWS's own light screens in both themes, so they keep fixed colors */
+  --scr-bg: #ffffff;
+  --scr-ink: #16191f;
+  --scr-muted: #5f6b7a;
+  --scr-line: #c6c6cd;
+  --scr-top: #232f3e;
+  --scr-btn: #ff9900;
+  --scr-blue: #0972d3;
+  --display: "Playfair Display", Georgia, serif;
+  --body: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1220; --surface: #141c2d; --ink: #eef1f6; --muted: #a3abbb; --line: #263049;
+    --gold: #e2b93b; --gold-soft: #2c2714; --ok: #4cc38a; --ok-soft: #12291e;
+    --warn-bg: #2a2111; --warn-ink: #f2c879; --mark: #ff5a4d; --code-bg: #070b14; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1220; --surface: #141c2d; --ink: #eef1f6; --muted: #a3abbb; --line: #263049;
+  --gold: #e2b93b; --gold-soft: #2c2714; --ok: #4cc38a; --ok-soft: #12291e;
+  --warn-bg: #2a2111; --warn-ink: #f2c879; --mark: #ff5a4d; --code-bg: #070b14; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+main { max-width: 44rem; margin: 0 auto; display: grid; gap: 36px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.75rem); }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.1rem; font-family: var(--body); font-weight: 800; }
+p { margin: 0; }
+ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; }
+.kicker { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.lede { color: var(--muted); font-size: 1.05rem; }
+header { display: grid; gap: 12px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.facts b { color: var(--ink); }
+a { color: var(--gold); font-weight: 700; overflow-wrap: anywhere; }
+b { font-weight: 700; }
+
+.box { border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.box.tip { background: var(--ok-soft); }
+.box.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.box.plain { background: var(--surface); border: 1px solid var(--line); }
+.box h3 { color: inherit; }
+.toc { display: grid; gap: 6px; counter-reset: p; padding: 0; list-style: none; }
+.toc li { display: flex; gap: 10px; align-items: baseline; }
+.toc li span { font-weight: 800; color: var(--gold); min-width: 4.2rem; }
+
+.part { display: grid; gap: 16px; scroll-margin-top: 16px; }
+.part-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 2px solid var(--line); padding-bottom: 8px; }
+.part-head .time { margin-left: auto; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { display: grid; grid-template-columns: 2.4rem 1fr; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.step:last-child { border-bottom: 0; }
+.step input { position: absolute; opacity: 0; pointer-events: none; }
+.tick {
+  width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 2px solid var(--gold);
+  display: grid; place-items: center; font-weight: 800; color: var(--gold); cursor: pointer;
+  font-variant-numeric: tabular-nums; transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.step input:focus-visible + .tick { outline: 3px solid var(--gold); outline-offset: 2px; }
+.step input:checked + .tick { background: var(--ok); border-color: var(--ok); color: #fff; }
+.step input:checked + .tick .n { display: none; }
+.step input:not(:checked) + .tick .c { display: none; }
+.body { min-width: 0; display: grid; gap: 10px; }
+.step input:checked ~ .body .what { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.what { font-weight: 800; font-size: 1.05rem; }
+.how { color: var(--muted); }
+.how b { color: var(--ink); }
+.box.warn .how, .box.warn b { color: inherit; }
+.fill { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 0.95rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0; }
+.fill dt { color: var(--muted); }
+.fill dd { margin: 0; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.k { display: inline-block; background: var(--gold-soft); color: var(--ink); font-weight: 700; border-radius: 6px; padding: 0 7px; font-size: 0.93em; white-space: nowrap; }
+.kbd { font: 600 0.85em var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; background: var(--surface); color: var(--ink); white-space: nowrap; }
+.dl { display: flex; flex-wrap: wrap; gap: 10px; }
+.dl a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); text-decoration: none; font-weight: 700; }
+.dl a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* drawings */
+figure.mock { margin: 0; display: grid; gap: 6px; }
+.scr { background: var(--scr-bg); color: var(--scr-ink); border: 1px solid var(--scr-line); border-radius: 10px; overflow: hidden; font: 400 13px/1.45 var(--body); box-shadow: 0 6px 20px -12px rgba(0,0,0,.35); max-width: 100%; }
+.scr-top { background: var(--scr-top); color: #fff; display: flex; align-items: center; gap: 10px; padding: 7px 10px; font-size: 12px; }
+.scr-top .search { flex: 1; min-width: 0; background: #ffffff1f; border-radius: 6px; padding: 4px 8px; color: #ffffffb3; white-space: nowrap; overflow: hidden; }
+.scr-top .ico { border: 1px solid #ffffff55; border-radius: 5px; padding: 1px 6px; font-family: var(--mono); white-space: nowrap; }
+.scr-top .acct { white-space: nowrap; }
+.scr-pad { padding: 16px; display: grid; gap: 10px; }
+.scr h4 { margin: 0; font: 700 17px/1.2 var(--body); }
+.scr .lbl { font-weight: 700; font-size: 12px; }
+.scr .inp { border: 1px solid var(--scr-line); border-radius: 8px; padding: 7px 10px; color: var(--scr-muted); background: #fff; overflow-wrap: anywhere; }
+.scr .inp.on { color: var(--scr-ink); font-weight: 600; }
+.scr .btn { background: var(--scr-btn); color: #000; font-weight: 700; border-radius: 20px; padding: 7px 14px; text-align: center; justify-self: start; }
+.scr .btn.wide { justify-self: stretch; }
+.scr .btn.blue { background: var(--scr-blue); color: #fff; }
+.scr .link { color: var(--scr-blue); font-weight: 600; }
+.scr .muted { color: var(--scr-muted); font-size: 12px; }
+.scr .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.scr .card { border: 1px solid var(--scr-line); border-radius: 8px; padding: 10px; display: grid; gap: 4px; flex: 1 1 10rem; min-width: 0; }
+.scr .radio { display: flex; gap: 8px; align-items: center; }
+.scr .radio i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--scr-muted); display: inline-block; flex: none; }
+.scr .radio i.on { border-color: var(--scr-blue); box-shadow: inset 0 0 0 3px #fff; background: var(--scr-blue); }
+.scr .menu { margin-left: auto; width: min(14rem, 100%); border: 1px solid var(--scr-line); border-radius: 8px; padding: 6px 0; display: grid; }
+.scr .menu span { padding: 4px 12px; }
+.scr .term { background: #0f1b2a; color: #d5dbe5; font: 400 11.5px/1.6 var(--mono); padding: 10px 12px; display: grid; gap: 2px; overflow-x: auto; }
+.scr .term .ok { color: #7fd99a; }
+.scr .term .big { color: #ffd76b; font-weight: 600; }
+.scr .qr { width: 86px; height: 86px; background:
+  conic-gradient(from 90deg at 30% 30%, #000 25%, transparent 0) 0 0/14px 14px,
+  repeating-linear-gradient(45deg, #000 0 3px, #fff 3px 7px); border: 6px solid #fff; outline: 1px solid var(--scr-line); }
+.phone { width: 13.5rem; max-width: 100%; border: 8px solid #1b1f27; border-radius: 26px; background: #fff; color: #1f1f1f; padding: 14px 12px 18px; display: grid; gap: 10px; font: 400 12.5px/1.4 var(--body); justify-self: start; }
+.phone .app-h { font-weight: 700; font-size: 14px; }
+.phone .code { font: 600 24px/1 var(--mono); letter-spacing: 3px; color: #1a73e8; }
+.phone .fab { justify-self: end; width: 40px; height: 40px; border-radius: 12px; background: #c2e7ff; display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+.hl { outline: 3px solid var(--mark); outline-offset: 3px; border-radius: 8px; position: relative; }
+.tag { display: inline-block; background: var(--mark); color: #fff; font: 800 11px/1 var(--body); letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; padding: 4px 6px; justify-self: start; }
+figcaption { font-size: 0.82rem; color: var(--muted); }
+figure.real img { width: 100%; max-width: 300px; border-radius: 10px; border: 1px solid var(--line); display: block; }
+
+.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: 12px; overflow: hidden; }
+.cmd-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #ffffff1a; font-size: 0.85rem; color: #aab3c5; }
+.copy { font: 800 1rem var(--body); background: #e2b93b; color: #0a1220; border: 0; border-radius: 8px; padding: 10px 20px; min-height: 44px; cursor: pointer; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.copy:active { transform: scale(0.97); }
+.copy:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 400 0.72rem/1.55 var(--mono); max-height: 9rem; }
+
+.mentor { display: grid; gap: 14px; }
+.mentor .box h3 { font-size: 1.05rem; }
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .tick, .copy { transition: none; } }
+</style>
+
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">For Jessica · Storm King website</p>
+    <h1>Setting up the website's AWS account</h1>
+    <p class="lede">Don't worry if you've never heard of AWS. Follow the steps in order, look at the picture under each one, and tap the number when you're done. You can stop at any time and pick up where you left off. This page remembers your checkmarks.</p>
+    <div class="facts"><span>Time: <b>about 25 minutes</b></span><span>Cost: <b>less than $1 a month</b></span><span>Use: <b>a computer, not your phone</b></span></div>
+  </header>
+
+  <div class="box plain">
+    <h3>What is this, in one minute?</h3>
+    <p class="how">AWS (Amazon Web Services) is the company that will keep the new website running on the internet, the same way a landlord rents you a space. You're opening Storm King's own account there, with the business card. Anthony then builds the website inside it.</p>
+    <p class="how">You'll create two things that only you keep: a <b>password</b> and a <b>code app on your phone</b>. Anthony gets his own separate door into the account, so he never needs either of them.</p>
+  </div>
+
+  <div class="box plain">
+    <h3>Have these ready before you start</h3>
+    <ul class="how">
+      <li>A computer with Chrome</li>
+      <li>The <b>stormking.roofing@gmail.com</b> inbox open in another tab</li>
+      <li>Your cell phone</li>
+      <li>The business credit or debit card</li>
+    </ul>
+  </div>
+
+  <ol class="toc" aria-label="The four parts">
+    <li><span>Part 1</span><a href="#p1">Create the account</a></li>
+    <li><span>Part 2</span><a href="#p2">Lock it with your phone</a></li>
+    <li><span>Part 3</span><a href="#p3">Give Anthony his door and set a cost alert</a></li>
+    <li><span>Part 4</span><a href="#p4">Keeping it safe (read this once)</a></li>
+  </ol>
+
+  <div class="box warn">
+    <h3>About the pictures</h3>
+    <p class="how">The pictures below are <b>drawings</b> of the AWS screens, with what to click circled in <b>red</b>. The real screens may look a little different, because AWS changes colors and wording sometimes. Look for the same words. If you get stuck, take a screenshot and send it to Anthony on WhatsApp.</p>
+  </div>
+
+  <!-- PART 1 -->
+  <section class="part" id="p1" aria-labelledby="p1h">
+    <div class="part-head"><h2 id="p1h">Part 1 · Create the account</h2><span class="time">~10 min</span></div>
+    <ol class="steps">
+      <li class="step"><input type="checkbox" id="s1"><label class="tick" for="s1"><span class="n">1</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Open the AWS sign-up page</p>
+          <p class="how">Click this link: <a href="https://portal.aws.amazon.com/billing/signup" target="_blank" rel="noopener">portal.aws.amazon.com/billing/signup</a>. Fill in the two boxes exactly like this:</p>
+          <dl class="fill"><dt>Root user email address</dt><dd>stormking.roofing@gmail.com</dd><dt>AWS account name</dt><dd>Storm King Inc</dd></dl>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Sign up for AWS</h4>
+              <span class="lbl">Root user email address</span><span class="inp on">stormking.roofing@gmail.com</span>
+              <span class="lbl">AWS account name</span><span class="inp on">Storm King Inc</span>
+              <span class="btn wide hl">Verify email address</span>
+            </div></div>
+            <figcaption>Type both boxes, then click <b>Verify email address</b>.</figcaption></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s2"><label class="tick" for="s2"><span class="n">2</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Type the code AWS emails you</p>
+          <p class="how">Go to your Gmail tab. Find the email from AWS (if it's not there after a minute, check <b>Spam</b>). Copy the code, go back to AWS, type it in, and click <span class="k">Verify</span>.</p>
+          <figure class="real"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QCSRXhpZgAATU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAOShgAHAAAAEgAAAHigAgAEAAAAAQAAAU2gAwAEAAAAAQAAAggAAAAAQVNDSUkAAABTY3JlZW5zaG90/+0AOFBob3Rvc2hvcCAzLjAAOEJJTQQEAAAAAAAAOEJJTQQlAAAAAAAQ1B2M2Y8AsgTpgAmY7PhCfv/iAihJQ0NfUFJPRklMRQABAQAAAhhhcHBsBAAAAG1udHJSR0IgWFlaIAfmAAEAAQAAAAAAAGFjc3BBUFBMAAAAAEFQUEwAAAAAAAAAAAAAAAAAAAAAAAD21gABAAAAANMtYXBwbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACmRlc2MAAAD8AAAAMGNwcnQAAAEsAAAAUHd0cHQAAAF8AAAAFHJYWVoAAAGQAAAAFGdYWVoAAAGkAAAAFGJYWVoAAAG4AAAAFHJUUkMAAAHMAAAAIGNoYWQAAAHsAAAALGJUUkMAAAHMAAAAIGdUUkMAAAHMAAAAIG1sdWMAAAAAAAAAAQAAAAxlblVTAAAAFAAAABwARABpAHMAcABsAGEAeQAgAFAAM21sdWMAAAAAAAAAAQAAAAxlblVTAAAANAAAABwAQwBvAHAAeQByAGkAZwBoAHQAIABBAHAAcABsAGUAIABJAG4AYwAuACwAIAAyADAAMgAyWFlaIAAAAAAAAPbVAAEAAAAA0yxYWVogAAAAAAAAg98AAD2/////u1hZWiAAAAAAAABKvwAAsTcAAAq5WFlaIAAAAAAAACg4AAARCwAAyLlwYXJhAAAAAAADAAAAAmZmAADypwAADVkAABPQAAAKW3NmMzIAAAAAAAEMQgAABd7///MmAAAHkwAA/ZD///ui///9owAAA9wAAMBu/8AAEQgCCAFNAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICBAICBAYEBAQGCAYGBgYICggICAgICgwKCgoKCgoMDAwMDAwMDA4ODg4ODhAQEBAQEhISEhISEhISEv/bAEMBAwMDBQQFCAQECBMNCw0TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE//dAAQAFf/aAAwDAQACEQMRAD8A/fyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/0P38ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9H9/KKKKACiiigAopiSxyAmNg2OuDmsfSPEvhzxBLcwaDqFtfPZSGG4W3lSQwyDqkgUna3scGgDbooooAKKKKACiiigAoorlPFnjzwP4CtEv/HGs2OjQSNtSS+uI7dWb0BkZQT7CgDq6Kp6fqOn6tYxanpU8dzbTqHiliYOjqeQyspIIPYg1coAKKKKACiiigAoooJxyaACimJJHKN0bBh6g5p9ABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH//0v38ooooAK/Kr/gqx4j+I+gfC/w8vh6e/tPDNzqPl6/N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" alt="Real AWS screen titled Confirm you are you, with a Verification code box, a Verify button and a Resend Code button"><figcaption>This one is a <b>real</b> screenshot. The code expires after a few minutes. If it does, click <b>Resend Code</b> and use the new one.</figcaption></figure>
+          <div class="box warn"><p class="how">If AWS says <b>this email is already in use</b>, stop here and message Anthony. He started this sign-up earlier.</p></div>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s3"><label class="tick" for="s3"><span class="n">3</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Create the password</p>
+          <p class="how">This is the master key to the account. Make it long: four random words with a number works well, like <b>Ladder-Copper-Maple-River-27</b> (don't use that one). Type it twice.</p>
+          <p class="how">When Chrome asks <b>"Save password?"</b>, click <span class="k">Save</span>. Part 4 explains why that's the best place to keep it.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Create your password</h4>
+              <span class="lbl">Root user password</span><span class="inp">••••••••••••••••</span>
+              <span class="lbl">Confirm root user password</span><span class="inp">••••••••••••••••</span>
+              <span class="btn wide hl">Continue</span>
+            </div></div></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s4"><label class="tick" for="s4"><span class="n">4</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">If it asks you to choose a plan, pick <b>Paid plan</b></p>
+          <p class="how">This sounds scary but it isn't. The free plan <b>shuts the account down after 6 months</b>, and the website would go offline. With the paid plan you only pay for what the website uses, which is less than $1 a month. You may still get free credits.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Choose your account plan</h4>
+              <div class="row">
+                <div class="card"><b>Free plan</b><span class="muted">Ends after 6 months</span></div>
+                <div class="card hl"><b>Paid plan</b><span class="muted">Pay only for what you use</span></div>
+              </div>
+            </div></div>
+            <figcaption>If you don't see this screen, skip this step.</figcaption></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s5"><label class="tick" for="s5"><span class="n">5</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Fill in the contact information</p>
+          <dl class="fill"><dt>How do you plan to use AWS?</dt><dd>Business</dd><dt>Full name</dt><dd>Your name</dd><dt>Company name</dt><dd>Storm King Inc</dd><dt>Phone number</dt><dd>The business phone</dd><dt>Country</dt><dd>United States</dd><dt>Address</dt><dd>5257 New Falls Rd</dd><dt>City / State / ZIP</dt><dd>Levittown / Pennsylvania / 19056</dd></dl>
+          <p class="how">At the bottom, tick the box that says you agree to the <b>AWS Customer Agreement</b>, then click <span class="k">Agree and continue</span>. That's normal and the same for everyone.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Contact information</h4>
+              <span class="lbl">How do you plan to use AWS?</span>
+              <div class="row"><span class="radio hl"><i class="on"></i> Business</span><span class="radio"><i></i> Personal</span></div>
+              <span class="muted">… name, phone, address …</span>
+              <span class="radio"><i class="on" style="border-radius:3px"></i> I have read and agree to the terms of the AWS Customer Agreement</span>
+              <span class="btn wide hl">Agree and continue</span>
+            </div></div></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s6"><label class="tick" for="s6"><span class="n">6</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Add the business card</p>
+          <p class="how">Type the card number, expiration, and name on the card. Leave <b>"Use my contact address"</b> selected. Click <span class="k">Verify and continue</span>.</p>
+          <p class="how">AWS may put a <b>small hold (about $1)</b> on the card to check it's real. It disappears on its own in a few days. Your bank might send a text or app alert asking you to approve it. That's expected.</p>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s7"><label class="tick" for="s7"><span class="n">7</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Confirm your phone</p>
+          <p class="how">Choose <b>Text message (SMS)</b>, type your cell number, solve the little picture puzzle, and click <span class="k">Send SMS</span>. Type the code AWS texts you and click <span class="k">Continue</span>.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Confirm your identity</h4>
+              <div class="row"><span class="radio hl"><i class="on"></i> Text message (SMS)</span><span class="radio"><i></i> Voice call</span></div>
+              <span class="lbl">Mobile phone number</span><span class="inp">(215) …</span>
+              <span class="muted">[ picture puzzle ]</span>
+              <span class="btn wide">Send SMS</span>
+            </div></div></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s8"><label class="tick" for="s8"><span class="n">8</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Pick <b>Basic support · Free</b> and finish</p>
+          <p class="how">Click <span class="k">Complete sign up</span>. You'll get a <b>welcome email</b> from AWS. It's usually ready in a few minutes, but it can take a few hours. Wait for that email before Part 2.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Select a support plan</h4>
+              <div class="row">
+                <div class="card hl"><b>Basic support · Free</b><span class="muted">Recommended for new users</span></div>
+                <div class="card"><b>Developer support</b><span class="muted">From $29/month</span></div>
+              </div>
+              <span class="btn wide hl">Complete sign up</span>
+            </div></div></figure>
+        </div></li>
+    </ol>
+  </section>
+
+  <!-- PART 2 -->
+  <section class="part" id="p2" aria-labelledby="p2h">
+    <div class="part-head"><h2 id="p2h">Part 2 · Lock it with your phone</h2><span class="time">~7 min</span></div>
+    <p class="how">After this, signing in takes the password <b>plus</b> a 6-digit code from your phone, so a stolen password alone can't get in. Banks call this "2-step verification". AWS requires it.</p>
+    <ol class="steps">
+      <li class="step"><input type="checkbox" id="s9"><label class="tick" for="s9"><span class="n">9</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Install Google Authenticator on your phone</p>
+          <p class="how">It's free, made by Google, and it shows the 6-digit codes. Open the link for your phone:</p>
+          <div class="dl">
+            <a href="https://apps.apple.com/us/app/google-authenticator/id388497605" target="_blank" rel="noopener">iPhone · App Store</a>
+            <a href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2" target="_blank" rel="noopener">Android · Google Play</a>
+          </div>
+          <p class="how">Or open the App Store / Play Store and search <b>Google Authenticator</b>. Install the one by <b>Google LLC</b> with the colorful asterisk icon.</p>
+          <p class="how">Open it and tap <span class="k">Get started</span>, then <b>sign in with stormking.roofing@gmail.com</b>. This turns on backup, so if you ever lose or change your phone, your codes come back. Don't skip it.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="phone">
+              <span class="app-h">Google Authenticator</span>
+              <span>Back up your codes to your Google Account</span>
+              <span class="btn hl" style="background:#1a73e8;color:#fff;border-radius:20px;padding:7px 12px;font-weight:700;text-align:center">Continue as stormking.roofing</span>
+            </div>
+            <figcaption>Choose the Storm King Gmail so the codes are backed up.</figcaption></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s10"><label class="tick" for="s10"><span class="n">10</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Sign in to AWS</p>
+          <p class="how">On the computer, open <a href="https://console.aws.amazon.com" target="_blank" rel="noopener">console.aws.amazon.com</a>. Choose <span class="k">Root user</span>, type <b>stormking.roofing@gmail.com</b>, click <span class="k">Next</span>, then type your password (Chrome may fill it in for you).</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Sign in</h4>
+              <span class="radio hl"><i class="on"></i> <span><b>Root user</b><br><span class="muted">Account owner that performs tasks requiring unrestricted access</span></span></span>
+              <span class="radio"><i></i> IAM user</span>
+              <span class="lbl">Root user email address</span><span class="inp on">stormking.roofing@gmail.com</span>
+              <span class="btn wide blue">Next</span>
+            </div></div></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s11"><label class="tick" for="s11"><span class="n">11</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Connect your phone to AWS</p>
+          <p class="how"><b>A.</b> AWS may ask you to do this as soon as you sign in. If it does, jump to <b>C</b>. If not, open this link: <a href="https://us-east-1.console.aws.amazon.com/iam/home#/security_credentials" target="_blank" rel="noopener">Security credentials</a>.</p>
+          <p class="how"><b>B.</b> Find the box called <b>Multi-factor authentication (MFA)</b> and click <span class="k">Assign MFA device</span>.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr">
+              <div class="scr-top"><span class="search">Search</span><span class="acct">Storm King Inc ▾</span></div>
+              <div class="scr-pad">
+                <h4>My security credentials (root user)</h4>
+                <div class="card"><b>Multi-factor authentication (MFA) (0)</b><span class="muted">Use MFA to increase the security of your AWS environment.</span><span class="btn hl">Assign MFA device</span></div>
+              </div></div></figure>
+          <p class="how"><b>C.</b> Type the name <b>jessica-phone</b>, choose <b>Authenticator app</b>, and click <span class="k">Next</span>.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Select MFA device</h4>
+              <span class="lbl">Device name</span><span class="inp on">jessica-phone</span>
+              <span class="radio"><i></i> Passkey or security key</span>
+              <span class="radio hl"><i class="on"></i> Authenticator app</span>
+              <span class="radio"><i></i> Hardware TOTP token</span>
+              <span class="btn">Next</span>
+            </div></div></figure>
+          <p class="how"><b>D.</b> Click <span class="k">Show QR code</span>. A square barcode appears.</p>
+          <p class="how"><b>E.</b> On your phone, in Google Authenticator, tap the <span class="k">+</span> button (bottom right), then <span class="k">Scan a QR code</span>. Point the camera at the square on the computer screen. A new line called <b>Amazon Web Services</b> appears with a 6-digit number.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="row" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+              <div class="phone">
+                <span class="app-h">Google Authenticator</span>
+                <span style="color:#5f6368">Amazon Web Services</span>
+                <span class="code">482 913</span>
+                <span style="color:#5f6368;font-size:11px">Changes every 30 seconds</span>
+                <span class="fab hl">+</span>
+              </div>
+            </div>
+            <figcaption>Tap <b>+</b> to scan. After scanning, the code shows up like this.</figcaption></figure>
+          <p class="how"><b>F.</b> Back on the computer, type the number from your phone in <b>MFA code 1</b>. Then <b>wait</b> until the number on your phone changes (up to 30 seconds) and type the <b>new</b> number in <b>MFA code 2</b>. Click <span class="k">Add MFA</span>.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="scr-pad">
+              <h4>Set up device</h4>
+              <div class="row"><span class="qr" aria-hidden="true"></span><span class="muted">Scan this with your phone</span></div>
+              <span class="lbl">MFA code 1</span><span class="inp on">482913</span>
+              <span class="lbl">MFA code 2</span><span class="inp on">(wait for the next number)</span>
+              <span class="btn hl">Add MFA</span>
+            </div></div></figure>
+          <div class="box tip"><p class="how">✓ Done when AWS says <b>MFA device assigned</b>. From now on, after the password, AWS asks for the code. Open the app and type whatever 6 digits it shows right then.</p></div>
+        </div></li>
+    </ol>
+  </section>
+
+  <!-- PART 3 -->
+  <section class="part" id="p3" aria-labelledby="p3h">
+    <div class="part-head"><h2 id="p3h">Part 3 · Give Anthony his door and set a cost alert</h2><span class="time">~3 min</span></div>
+    <p class="how">One copy and paste does two things. It gives Anthony his <b>own</b> way in to build the website, so he never needs your password or phone. And it sets an alert that <b>emails you both</b> if the bill ever goes over $5 in a month.</p>
+    <ol class="steps">
+      <li class="step"><input type="checkbox" id="s12"><label class="tick" for="s12"><span class="n">12</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Open CloudShell</p>
+          <p class="how">Stay signed in to AWS and click this link: <a href="https://us-east-1.console.aws.amazon.com/cloudshell/home?region=us-east-1" target="_blank" rel="noopener">Open AWS CloudShell</a>.</p>
+          <p class="how">CloudShell is a black box where you can paste instructions for AWS. You won't type anything yourself, just paste. If a <b>"Welcome to AWS CloudShell"</b> box pops up, click <span class="k">Close</span>.</p>
+          <p class="how">Wait about 30 seconds until the black area shows a line ending in a <b>$</b> sign. That means it's ready.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr">
+              <div class="scr-top"><span class="search">Search</span><span class="ico">&gt;_</span><span class="acct">Storm King Inc ▾</span></div>
+              <div class="scr-pad" style="padding-bottom:8px"><b>CloudShell</b> <span class="muted">us-east-1</span></div>
+              <div class="term hl" style="border-radius:0">
+                <span>Preparing your terminal...</span>
+                <span>[cloudshell-user@ip-10-0-0-1 ~]$ ▌</span>
+              </div>
+            </div>
+            <figcaption>When you see the line ending in <b>$</b>, it's ready. (If the link ever doesn't work, click the <b>&gt;_</b> icon at the top of any AWS page.)</figcaption></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s13"><label class="tick" for="s13"><span class="n">13</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Copy, paste, press Enter</p>
+          <p class="how"><b>A.</b> Click the gold <span class="k">Copy</span> button here. It changes to "Copied".</p>
+          <div class="cmd">
+            <div class="cmd-bar"><span>Anthony's door + $5 alert</span><button class="copy" id="copy" type="button">Copy</button></div>
+            <pre id="script">ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+aws iam create-role --role-name AnthonyAdmin --max-session-duration 43200 --description "Anthony: builds and runs the Storm King website" --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::357112746385:root"},"Action":"sts:AssumeRole","Condition":{"ArnLike":{"aws:PrincipalArn":"arn:aws:iam::357112746385:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_AdministratorAccess_*"}}}]}' &gt; /dev/null &amp;&amp; aws iam attach-role-policy --role-name AnthonyAdmin --policy-arn arn:aws:iam::aws:policy/AdministratorAccess &amp;&amp; echo "Done 1 of 2: Anthony's access is set up."
+aws budgets create-budget --account-id "$ACCOUNT" --budget '{"BudgetName":"Storm-King-website","BudgetLimit":{"Amount":"5","Unit":"USD"},"TimeUnit":"MONTHLY","BudgetType":"COST"}' --notifications-with-subscribers '[{"Notification":{"NotificationType":"ACTUAL","ComparisonOperator":"GREATER_THAN","Threshold":80,"ThresholdType":"PERCENTAGE"},"Subscribers":[{"SubscriptionType":"EMAIL","Address":"stormking.roofing@gmail.com"},{"SubscriptionType":"EMAIL","Address":"anthonynavarrof99aws@gmail.com"}]},{"Notification":{"NotificationType":"FORECASTED","ComparisonOperator":"GREATER_THAN","Threshold":100,"ThresholdType":"PERCENTAGE"},"Subscribers":[{"SubscriptionType":"EMAIL","Address":"stormking.roofing@gmail.com"},{"SubscriptionType":"EMAIL","Address":"anthonynavarrof99aws@gmail.com"}]}]' &amp;&amp; echo "Done 2 of 2: cost alert set at \$5 a month."
+echo ""; echo "ALL DONE. Send Anthony this account number: $ACCOUNT"</pre>
+          </div>
+          <p class="how"><b>B.</b> Click once inside the black CloudShell area, then paste: <span class="kbd">⌘ Cmd</span> + <span class="kbd">V</span> on a Mac, or <span class="kbd">Ctrl</span> + <span class="kbd">V</span> on Windows.</p>
+          <p class="how"><b>C.</b> A box may ask about pasting several lines (<b>"Safe Paste"</b>). Click <span class="k">Paste</span>.</p>
+          <p class="how"><b>D.</b> Press <span class="kbd">Enter</span>. Wait about 10 seconds.</p>
+          <figure class="mock"><span class="tag">Drawing</span>
+            <div class="scr"><div class="term">
+              <span>[cloudshell-user@ip-10-0-0-1 ~]$ ACCOUNT=$(aws sts ...</span>
+              <span class="ok">Done 1 of 2: Anthony's access is set up.</span>
+              <span class="ok">Done 2 of 2: cost alert set at $5 a month.</span>
+              <span>&nbsp;</span>
+              <span class="big hl" style="outline-offset:2px">ALL DONE. Send Anthony this account number: 1234 5678 9012</span>
+            </div></div>
+            <figcaption>Your number will be different. Red text saying something <b>"already exists"</b> is fine. It means that part was already done.</figcaption></figure>
+        </div></li>
+
+      <li class="step"><input type="checkbox" id="s14"><label class="tick" for="s14"><span class="n">14</span><span class="c">✓</span></label>
+        <div class="body">
+          <p class="what">Send Anthony a screenshot</p>
+          <p class="how">Take a screenshot of the <b>ALL DONE</b> line and send it to Anthony on WhatsApp.</p>
+          <dl class="fill"><dt>Mac</dt><dd><span class="kbd">⌘ Cmd</span> + <span class="kbd">Shift</span> + <span class="kbd">4</span>, then drag a box around it</dd><dt>Windows</dt><dd><span class="kbd">Windows</span> + <span class="kbd">Shift</span> + <span class="kbd">S</span>, then drag a box around it</dd></dl>
+          <p class="how">The 12-digit number is safe to share. It's an account ID, like a customer number, not a password. <b>That's everything. You're done!</b></p>
+        </div></li>
+    </ol>
+  </section>
+
+  <!-- PART 4 -->
+  <section class="part" id="p4" aria-labelledby="p4h">
+    <div class="part-head"><h2 id="p4h">Part 4 · Keeping it safe</h2><span class="time">read once</span></div>
+    <div class="mentor">
+      <div class="box plain">
+        <h3>Where to keep the password</h3>
+        <p class="how"><b>Best: Google Password Manager.</b> When you clicked "Save" in step 3, Chrome stored it in the Storm King Google account. It fills in by itself, and you can see it any time at <a href="https://passwords.google.com" target="_blank" rel="noopener">passwords.google.com</a> (search "aws").</p>
+        <p class="how"><b>Also good:</b> write it on paper and keep it with the business documents, somewhere locked.</p>
+        <p class="how"><b>Please don't</b> email it to yourself or text it. The account's email is that same Gmail, so anyone who got into the Gmail would have both. Same for a note on the computer desktop.</p>
+      </div>
+      <div class="box tip">
+        <h3>If you forget the password: don't panic</h3>
+        <p class="how">On the AWS sign-in page click <b>Forgot password?</b> and AWS emails a reset link to stormking.roofing@gmail.com. So the Gmail account is the real key. Make sure the Gmail itself has <b>2-Step Verification</b> turned on (check at <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">myaccount.google.com/security</a>).</p>
+      </div>
+      <div class="box plain">
+        <h3>The phone codes matter most</h3>
+        <ul class="how">
+          <li>Keep Google Authenticator signed in to stormking.roofing@gmail.com so the codes are backed up.</li>
+          <li><b>Getting a new phone?</b> Install Google Authenticator on the new phone and sign in with the same Gmail <b>before</b> you wipe the old one. Your codes come back.</li>
+          <li>Lost the phone and the backup? AWS can still let you in after checking your identity by email and phone. It just takes longer. Call Anthony and he'll help.</li>
+        </ul>
+      </div>
+      <div class="box plain">
+        <h3>Emails you'll get from AWS (all normal)</h3>
+        <ul class="how">
+          <li><b>Welcome / account ready</b>, right after sign-up.</li>
+          <li><b>A monthly bill</b>, usually a few cents to under $1.</li>
+          <li><b>"AWS Budgets" alert</b>, only if the month's bill passes $4 or is heading past $5. If you get one, forward it to Anthony.</li>
+        </ul>
+      </div>
+      <div class="box warn">
+        <h3>Watch for fake "AWS" messages</h3>
+        <ul class="how">
+          <li>AWS and Anthony will <b>never</b> ask for your password or a code by phone, text, email, or WhatsApp.</li>
+          <li>Only type your password on pages whose address starts with <b>signin.aws.amazon.com</b> or <b>console.aws.amazon.com</b>.</li>
+          <li>Email says your account is "suspended" or wants payment details? Don't click it. Open AWS yourself, or ask Anthony.</li>
+        </ul>
+      </div>
+      <div class="box plain">
+        <h3>How to remove Anthony's access (if you ever want to)</h3>
+        <p class="how">You'll probably never need this, but you're the owner, so you should know how. It takes one minute and doesn't touch the website files.</p>
+        <ol class="how" style="margin:0;padding-left:1.2rem;display:grid;gap:6px">
+          <li>Sign in to AWS (Root user, password, phone code).</li>
+          <li>Open <a href="https://us-east-1.console.aws.amazon.com/iam/home#/roles" target="_blank" rel="noopener">IAM · Roles</a>.</li>
+          <li>Type <b>AnthonyAdmin</b> in the search box and tick the box next to it.</li>
+          <li>Click <span class="k">Delete</span>, type <b>AnthonyAdmin</b> to confirm, and click <span class="k">Delete</span> again.</li>
+        </ol>
+        <figure class="mock"><span class="tag">Drawing</span>
+          <div class="scr">
+            <div class="scr-top"><span class="search">Search</span><span class="acct">Storm King Inc ▾</span></div>
+            <div class="scr-pad">
+              <div class="row"><h4>Roles (1)</h4><span class="btn hl" style="margin-left:auto;background:#fff;border:1px solid #0972d3;color:#0972d3">Delete</span></div>
+              <span class="inp on">AnthonyAdmin</span>
+              <span class="radio"><i class="on hl" style="border-radius:3px"></i> <span class="link">AnthonyAdmin</span> <span class="muted">· Account: 357112746385</span></span>
+            </div></div>
+          <figcaption>Anthony's access is gone right away. The account, the website and the billing stay exactly as they are.</figcaption></figure>
+        <p class="how">Thinking about changing developers someday? Ask the new person to set up their own door the same way. Never give anyone the root password.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="box warn">
+    <h3>Stuck, or something looks different?</h3>
+    <p class="how">Take a screenshot and send it to Anthony on WhatsApp. You can't break anything by following these steps. If CloudShell shows an error right after sign-up, the account may still be getting ready: wait an hour and try step 13 again.</p>
+  </div>
+
+  <footer>Prepared by Anthony for Storm King Inc · December 2026</footer>
+</main>
+
+<script>
+(function () {
+  var boxes = document.querySelectorAll('.step input[type=checkbox]');
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem('sk-aws-steps') || '{}'); } catch (e) {}
+  boxes.forEach(function (b) {
+    if (saved[b.id]) b.checked = true;
+    b.addEventListener('change', function () {
+      saved[b.id] = b.checked;
+      try { localStorage.setItem('sk-aws-steps', JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+  var btn = document.getElementById('copy');
+  var pre = document.getElementById('script');
+  btn.addEventListener('click', function () {
+    var text = pre.textContent;
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 2500); };
+    var fallback = function () {
+      var r = document.createRange(); r.selectNodeContents(pre);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      btn.textContent = 'Now press ⌘C / Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  });
+})();
+</script>
+
+</body>
+</html>
